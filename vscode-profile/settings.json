@@ -1,0 +1,26 @@
+{
+  "editor.formatOnSave": true,
+  "files.trimTrailingWhitespace": true,
+  "files.insertFinalNewline": true,
+  "telemetry.telemetryLevel": "off",
+  "update.mode": "manual",
+  "workbench.startupEditor": "none",
+  "workbench.colorTheme": "Default Dark Modern",
+  "window.autoDetectColorScheme": false,
+  "window.openFoldersInNewWindow": "off",
+  "workbench.welcomePage.walkthroughs.openOnInstall": false,
+  "update.showReleaseNotes": false,
+  "workbench.tips.enabled": false,
+  "extensions.ignoreRecommendations": true,
+  "explorer.compactFolders": false,
+  "github.copilot.enable": {
+    "*": false
+  },
+  "github.copilot.nextEditSuggestions.enabled": false,
+  "chat.agent.enabled": false,
+  "workbench.welcome.enabled": false,
+  "onboarding.enabled": false,
+  "chat.disableAIFeatures": true,
+  "workbench.editor.enablePreview": false,
+  "workbench.editor.enablePreviewFromQuickOpen": false
+}

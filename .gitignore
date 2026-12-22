@@ -6,6 +6,7 @@
 
 # 3. Allow your specific files
 !.gitignore
-!BHCCCode-*.zip
+!BHCC-Code-*.zip
 !README.md
 !images/*
+!vscode-profile/*
