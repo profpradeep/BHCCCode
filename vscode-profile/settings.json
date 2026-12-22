@@ -1,6 +1,6 @@
 {
   "editor.formatOnSave": true,
-  "editor.minimap.enabled": false,
+  "editor.minimap.enabled": true,
   "files.trimTrailingWhitespace": true,
   "files.insertFinalNewline": true,
   "telemetry.telemetryLevel": "off",
