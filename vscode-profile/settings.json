@@ -6,6 +6,7 @@
   "telemetry.telemetryLevel": "off",
   "update.mode": "manual",
   "workbench.startupEditor": "none",
+  "workbench.secondarySideBar.defaultVisibility": "hidden",
   "workbench.colorTheme": "Default Dark Modern",
   "window.autoDetectColorScheme": false,
   "window.openFoldersInNewWindow": "off",

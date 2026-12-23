@@ -110,5 +110,13 @@ embedded ZIP and SHA-256 digest on every host and runs `-VerifyOnly` on
 Windows. It does not install the product or publish files. Keep branding
 and the default settings URL in `build.mjs`.
 
+After validating the distribution, the build adds missing top-level keys
+from Hatch's default profile to `vscode-profile/settings.json`. Existing BHCC
+values win, including entire object and array values. Changed or removed
+Hatch defaults do not overwrite or remove existing keys. To adopt a changed
+default, remove that key from the BHCC profile before rebuilding. Use a
+valid JSON object. The file stays untouched when no keys are missing.
+Hatch's enforced security settings still take precedence at runtime.
+
 Run `node --test build.test.mjs` to exercise the build in temporary
 directories. Tests locate Hatch via `HATCH_REPO` or the sibling checkout.

@@ -6,8 +6,8 @@ fail() { printf '%s\n' "$*" >&2; exit 1; }
 product='BHCC Code'
 command_name='bhcc-code'
 case "$(uname -s)" in
-  Darwin) platform=macOS; file='BHCC-Code-macOS.tar.gz'; url='https://raw.githubusercontent.com/profpradeep/BHCCCode/main/BHCC-Code-macOS.tar.gz'; expected='5b61ab5aec2241214a8ed5e58a56e959d4ec989c7946ffbbbc5dc1da9ad22b7a' ;;
-  Linux) platform=Linux; file='BHCC-Code-Linux.tar.gz'; url='https://raw.githubusercontent.com/profpradeep/BHCCCode/main/BHCC-Code-Linux.tar.gz'; expected='6287916a86530f83fffd4fd817739ef937c05119a53a22c4957ba26b3f142216' ;;
+  Darwin) platform=macOS; file='BHCC-Code-macOS.tar.gz'; url='https://raw.githubusercontent.com/profpradeep/BHCCCode/main/BHCC-Code-macOS.tar.gz'; expected='679d32acf2728295ed07070fd4d565d5be8e58479a7a2b124aa14d0b9cd01c71' ;;
+  Linux) platform=Linux; file='BHCC-Code-Linux.tar.gz'; url='https://raw.githubusercontent.com/profpradeep/BHCCCode/main/BHCC-Code-Linux.tar.gz'; expected='ef981f9dd686b2abc5a754764a533227a060ac4c391aff8fe92075af4f119bbf' ;;
   *) fail 'This installer requires macOS or Linux.' ;;
 esac
 case "$platform:$(uname -m)" in

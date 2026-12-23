@@ -26,10 +26,25 @@ test('builds all platforms from a separate working directory and validates befor
     cwd: temp, encoding: 'utf8', env: { ...process.env, HATCH_REPO: repo },
   });
   const success = result => assert.equal(result.status, 0, result.stdout + result.stderr);
+  const profile = join(app, 'vscode-profile', 'settings.json');
+  const defaults = join(hatch, 'vscode-profile', 'settings.json');
+  const originalDefaults = readFileSync(defaults, 'utf8');
+  const overrides = {
+    'editor.formatOnSave': false,
+    'workbench.colorTheme': 'Campus Theme',
+    'github.copilot.enable': { '*': false, javascript: false },
+    'campus.tools': ['example'],
+  };
+  mkdirSync(dirname(profile));
+  writeFileSync(profile, JSON.stringify(overrides));
   success(run());
+  const merged = readFileSync(profile, 'utf8');
+  assert.deepEqual(JSON.parse(merged), { ...JSON.parse(originalDefaults), ...overrides });
+  assert.equal(readFileSync(defaults, 'utf8'), originalDefaults);
   const custom = join(temp, 'custom source');
   renameSync(hatch, custom);
   success(run([], custom));
+  assert.equal(readFileSync(profile, 'utf8'), merged);
   success(run(['--hatch-path', 'custom source'], 'missing'));
   if (process.platform === 'win32') {
     success(spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass',
@@ -54,11 +69,18 @@ test('builds all platforms from a separate working directory and validates befor
   const missing = run([], 'absent');
   assert.notEqual(missing.status, 0);
   assert.match(missing.stderr, /Hatch release builder missing/);
+  writeFileSync(profile, '{invalid');
+  assert.notEqual(run([], custom).status, 0);
+  assert.equal(readFileSync(profile, 'utf8'), '{invalid');
+  assert.deepEqual(snapshot(), originals);
+  writeFileSync(profile, merged);
+  writeFileSync(join(custom, 'vscode-profile', 'settings.json'), '{"example.newDefault":true}');
   writeFileSync(join(custom, 'release', 'build-release.mjs'), 'process.exit(0)');
   writeFileSync(join(dist, 'BHCC-Code-Linux.tar.gz'), 'wrong archive');
   const mismatch = run([], custom);
   assert.notEqual(mismatch.status, 0);
   assert.match(mismatch.stderr, /SHA-256 does not match BHCC-Code-Linux/);
+  assert.equal(readFileSync(profile, 'utf8'), merged);
   assert.deepEqual(snapshot(), originals);
   writeFileSync(join(dist, 'BHCC-Code-install.ps1'), 'wrong package');
   const bad = run([], custom);

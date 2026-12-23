@@ -28,6 +28,23 @@ function verifyInstaller(script, zip) {
   }
 }
 
+function readProfile(file) {
+  const profile = JSON.parse(readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
+  if (!profile || typeof profile !== 'object' || Array.isArray(profile)) {
+    throw new Error('Expected a settings object in ' + file);
+  }
+  return profile;
+}
+
+function profileUpdate(hatch) {
+  const file = join('vscode-profile', 'settings.json');
+  const defaults = readProfile(join(hatch, file));
+  const existing = readProfile(join(root, file));
+  const added = Object.keys(defaults).filter(key => !Object.hasOwn(existing, key));
+  // Each VS Code setting is a whole value, including arrays and objects.
+  return { file, added, merged: { ...defaults, ...existing } };
+}
+
 function build() {
   const { values } = parseArgs({ options: { 'hatch-path': { type: 'string' }, help: { type: 'boolean' } } });
   if (values.help) {
@@ -39,6 +56,7 @@ function build() {
   if (!existsSync(builder) || !statSync(builder).isFile()) {
     throw new Error('Hatch release builder missing at ' + builder + '. Set --hatch-path or HATCH_REPO to a Hatch checkout.');
   }
+  const profile = profileUpdate(hatch);
   console.log('Building with ' + builder);
   execFileSync(process.execPath, [builder, '--name', name, '--command', command, '--settings-source', settings, '--download-base-url', downloads],
     { cwd: hatch, stdio: 'inherit' });
@@ -70,9 +88,16 @@ function build() {
     }
     writeFileSync(join(stage, 'install.sh'), unix, { mode: 0o755 });
     if (process.platform !== 'win32') execFileSync('/bin/bash', ['-n', join(stage, 'install.sh')]);
+    if (profile.added.length) {
+      writeFileSync(join(stage, 'settings.json'), JSON.stringify(profile.merged, null, 2) + '\n');
+    }
     for (const file of [...files, 'install.ps1', 'install.sh']) {
       renameSync(join(stage, file), join(root, file));
       console.log('Updated ' + join(root, file));
+    }
+    if (profile.added.length) {
+      renameSync(join(stage, 'settings.json'), join(root, profile.file));
+      console.log('Added Hatch settings: ' + profile.added.join(', '));
     }
   } finally {
     rmSync(stage, { recursive: true, force: true });
