@@ -10,38 +10,60 @@ take ownership of or rewrite those projects merely because you open them.
 
 ## Installation
 
-Choose the ZIP for your operating system, download it, and extract the entire
+For manual setup, download the archive for your operating system and extract the entire
 archive before running the installer. Setup requires internet access and
 installs the editor extensions configured by the release maintainer.
 
 ## Windows
 
-1. Download [BHCCCode-Windows.zip](https://github.com/profpradeep/BHCCCode/raw/refs/heads/main/BHCCCode-Windows.zip).
+Run this command in PowerShell to install or update BHCC Code. The script
+includes the Windows ZIP and asks before starting setup.
+
+```powershell
+& ([scriptblock]::Create((Invoke-RestMethod -UseBasicParsing -Uri 'https://raw.githubusercontent.com/profpradeep/BHCCCode/main/install.ps1' -ErrorAction Stop)))
+```
+
+Alternatively, install from the ZIP.
+
+1. Download [BHCC-Code-Windows.zip](https://github.com/profpradeep/BHCCCode/raw/refs/heads/main/BHCC-Code-Windows.zip).
 2. Extract all files from the ZIP.
-3. Double-click "Install BHCCCode.cmd".
+3. Double-click "Install BHCC Code.cmd".
 4. Keep the terminal open until setup reports that it finished.
 
-## macOS
+## One-command installation on macOS and Linux
 
-1. Download [BHCCCode-macOS.zip](https://github.com/profpradeep/BHCCCode/raw/refs/heads/main/BHCCCode-macOS.zip).
-2. Extract all files from the ZIP.
-3. Double-click "Install BHCCCode.command".
+Open Terminal and paste this command. Keep the terminal open for setup
+and language selection.
+
+```sh
+script="$(curl -qfsSL --proto '=https' --proto-redir '=https' https://raw.githubusercontent.com/profpradeep/BHCCCode/main/install.sh)" && /bin/bash -c "$script"
+```
+
+The installer detects your platform, downloads the matching archive and
+checks its SHA-256 digest before extraction. If verification fails, retry
+later. After setup, open a new terminal and run `bhcc-code doctor`.
+
+## macOS manual installation
+
+1. Download [BHCC-Code-macOS.tar.gz](https://github.com/profpradeep/BHCCCode/raw/refs/heads/main/BHCC-Code-macOS.tar.gz).
+2. Extract the entire archive into an empty folder.
+3. Double-click "Install BHCC Code.command".
 4. Click OK on the security alert
 
 <img src="./images/macos_alert.png" width="200"/>
 
 5. Click on the Apple icon on the top left and select System Settings..
-6. Select Privacy & Security on the left, then click on "Open Anyway" next to the "Install BHCCCode.command was blocked ..." message
+6. Select Privacy & Security on the left, then click on "Open Anyway" next to the "Install BHCC Code.command was blocked ..." message
 ![Security Setting](./images/security_setting.png)
 
 
 4. Keep Terminal open until setup reports that it finished.
 
-## Linux
+## Linux manual installation
 
-1. Download [BHCCCode-Linux.zip](https://github.com/profpradeep/BHCCCode/raw/refs/heads/main/BHCCCode-Linux.zip).
-2. Extract all files from the ZIP.
-3. Double-click "Install BHCCCode.desktop".
+1. Download [BHCC-Code-Linux.tar.gz](https://github.com/profpradeep/BHCCCode/raw/refs/heads/main/BHCC-Code-Linux.tar.gz).
+2. Extract the entire archive into an empty folder.
+3. Double-click "Install BHCC Code.desktop".
 4. Keep the terminal open until setup reports that it finished. Some desktop
    environments may first ask you to trust or allow launching the file.
 
@@ -58,5 +80,35 @@ terminal:
 
     bhcc-code
 
-The downloaded ZIP and extracted installer folder can be deleted after setup
+The downloaded archive and extracted installer folder can be deleted after setup
 finishes successfully.
+
+## Building the distribution
+
+Maintainers can build the Windows ZIP, two Unix tarballs and both installers
+on Windows, macOS or Linux with Node.js 18.3 or later. Use a trusted Hatch
+checkout with --download-base-url support. No npm install
+or platform-specific packaging tools are required.
+
+Check out Hatch as a sibling directory named `hatch`, then run from this repo:
+
+```sh
+node build.mjs
+```
+
+On Windows, `.\build.ps1` runs the same build. To select a different Hatch
+checkout use `node build.mjs --hatch-path "/path/to/hatch"` or
+`.\build.ps1 -HatchPath "D:\projects\hatch"`. An explicit path takes
+precedence over the `HATCH_REPO` environment variable, then the sibling
+checkout. Relative overrides resolve from the current working directory.
+
+The build updates `BHCC-Code-Windows.zip`, `BHCC-Code-macOS.tar.gz`,
+`BHCC-Code-Linux.tar.gz`, `install.sh` and `install.ps1`. Keep both tarballs
+and `install.sh` together in the same revision. The build verifies both
+tarball hashes and URLs, checks the
+embedded ZIP and SHA-256 digest on every host and runs `-VerifyOnly` on
+Windows. It does not install the product or publish files. Keep branding
+and the default settings URL in `build.mjs`.
+
+Run `node --test build.test.mjs` to exercise the build in temporary
+directories. Tests locate Hatch via `HATCH_REPO` or the sibling checkout.

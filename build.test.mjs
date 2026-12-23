@@ -1,0 +1,68 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { existsSync, copyFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = dirname(fileURLToPath(import.meta.url));
+const source = resolve(process.env.HATCH_REPO || join(root, '..', 'hatch'));
+
+test('builds all platforms from a separate working directory and validates before copying', t => {
+  const temp = mkdtempSync(join(tmpdir(), 'BHCC build test '));
+  t.after(() => rmSync(temp, { force: true, recursive: true }));
+  const app = join(temp, 'distribution');
+  const hatch = join(temp, 'hatch');
+  mkdirSync(app);
+  for (const file of ['build.mjs', 'build.ps1']) copyFileSync(join(root, file), join(app, file));
+  // Use the actual release builder, but keep both checkouts and their outputs untouched.
+  for (const file of ['release/build-release.mjs', 'release/install-windows.ps1.template',
+    'release/unix-release.mjs', 'release/install-unix.sh.template',
+    'cli/bin', 'cli/lib', 'cli/branding.json', 'cli/package.json', 'scripts', 'vscode-profile']) {
+    cpSync(join(source, file), join(hatch, file), { recursive: true });
+  }
+  const run = (args = [], repo = '') => spawnSync(process.execPath, [join(app, 'build.mjs'), ...args], {
+    cwd: temp, encoding: 'utf8', env: { ...process.env, HATCH_REPO: repo },
+  });
+  const success = result => assert.equal(result.status, 0, result.stdout + result.stderr);
+  success(run());
+  const custom = join(temp, 'custom source');
+  renameSync(hatch, custom);
+  success(run([], custom));
+  success(run(['--hatch-path', 'custom source'], 'missing'));
+  if (process.platform === 'win32') {
+    success(spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass',
+      '-File', join(app, 'build.ps1'), '-HatchPath', custom], {
+      cwd: temp, encoding: 'utf8', env: { ...process.env, HATCH_REPO: 'missing' },
+    }));
+  }
+  const dist = join(custom, 'release', 'dist');
+  for (const os of ['Linux', 'macOS']) {
+    const obsolete = 'BHCC-Code-' + os + '.zip';
+    assert.equal(existsSync(join(dist, obsolete)), false);
+    assert.equal(existsSync(join(app, obsolete)), false);
+  }
+  const files = ['BHCC-Code-Windows.zip',
+    'BHCC-Code-macOS.tar.gz', 'BHCC-Code-Linux.tar.gz', 'install.sh', 'install.ps1'];
+  const snapshot = () => files.map(file => readFileSync(join(app, file)));
+  const originals = snapshot();
+  files.forEach((file, i) => {
+    const built = file.startsWith('install.') ? 'BHCC-Code-' + file : file;
+    assert.deepEqual(originals[i], readFileSync(join(dist, built)));
+  });
+  const missing = run([], 'absent');
+  assert.notEqual(missing.status, 0);
+  assert.match(missing.stderr, /Hatch release builder missing/);
+  writeFileSync(join(custom, 'release', 'build-release.mjs'), 'process.exit(0)');
+  writeFileSync(join(dist, 'BHCC-Code-Linux.tar.gz'), 'wrong archive');
+  const mismatch = run([], custom);
+  assert.notEqual(mismatch.status, 0);
+  assert.match(mismatch.stderr, /SHA-256 does not match BHCC-Code-Linux/);
+  assert.deepEqual(snapshot(), originals);
+  writeFileSync(join(dist, 'BHCC-Code-install.ps1'), 'wrong package');
+  const bad = run([], custom);
+  assert.notEqual(bad.status, 0);
+  assert.match(bad.stderr, /does not match/);
+  assert.deepEqual(snapshot(), originals);
+});

@@ -1,0 +1,87 @@
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
+
+const root = dirname(fileURLToPath(import.meta.url));
+const name = 'BHCC Code';
+const command = 'bhcc-code';
+const downloads = 'https://raw.githubusercontent.com/profpradeep/BHCCCode/main';
+const settings = downloads + '/vscode-profile/settings.json';
+const prefix = name.replaceAll(' ', '-');
+
+function verifyInstaller(script, zip) {
+  // Validate the embedded bytes on every OS, even without PowerShell.
+  const text = readFileSync(script, 'utf8');
+  const payload = text.match(/^\s*\$embedded = '([a-zA-Z0-9+/=]+)'/m)?.[1];
+  const hash = createHash('sha256').update(zip).digest('hex');
+  if (!payload || !Buffer.from(payload, 'base64').equals(zip) || !text.includes("$sha256 = '" + hash + "'")) {
+    throw new Error('The standalone installer does not match the Windows ZIP and checksum.');
+  }
+  if (process.platform === 'win32') {
+    // Windows PowerShell needs its own module lookup when called from pwsh.
+    const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => key.toLowerCase() !== 'psmodulepath'));
+    execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass',
+      '-File', script, '-VerifyOnly'], { env, stdio: 'inherit' });
+  }
+}
+
+function build() {
+  const { values } = parseArgs({ options: { 'hatch-path': { type: 'string' }, help: { type: 'boolean' } } });
+  if (values.help) {
+    console.log('node build.mjs [--hatch-path PATH]\nDefaults to HATCH_REPO, then ../hatch beside this checkout.');
+    return;
+  }
+  const hatch = resolve(values['hatch-path'] || process.env.HATCH_REPO || join(root, '..', 'hatch'));
+  const builder = join(hatch, 'release', 'build-release.mjs');
+  if (!existsSync(builder) || !statSync(builder).isFile()) {
+    throw new Error('Hatch release builder missing at ' + builder + '. Set --hatch-path or HATCH_REPO to a Hatch checkout.');
+  }
+  console.log('Building with ' + builder);
+  execFileSync(process.execPath, [builder, '--name', name, '--command', command, '--settings-source', settings, '--download-base-url', downloads],
+    { cwd: hatch, stdio: 'inherit' });
+
+  const dist = join(hatch, 'release', 'dist');
+  const windows = prefix + '-Windows.zip';
+  const stage = mkdtempSync(join(root, '.build-'));
+  try {
+    // Check every output before replacing any distribution files.
+    const zip = readFileSync(join(dist, windows));
+    if (zip.readUInt32LE(0) !== 0x04034b50) throw new Error('Invalid ZIP: ' + windows);
+    writeFileSync(join(stage, windows), zip);
+    const script = join(stage, 'install.ps1');
+    writeFileSync(script, readFileSync(join(dist, prefix + '-install.ps1')));
+    verifyInstaller(script, zip);
+    const files = [windows];
+    const unix = readFileSync(join(dist, prefix + '-install.sh'), 'utf8');
+    if (unix.includes('\r')) throw new Error('install.sh must use Unix line endings.');
+    for (const os of ['macOS', 'Linux']) {
+      const file = prefix + '-' + os + '.tar.gz';
+      const data = readFileSync(join(dist, file));
+      const hash = createHash('sha256').update(data).digest('hex');
+      const entry = unix.split('\n').find(line => line.includes("platform=" + os + ";"));
+      if (!entry?.includes("url='" + downloads + '/' + file + "'") || !entry.includes("expected='" + hash + "'")) {
+        throw new Error('Installer URL or SHA-256 does not match ' + file);
+      }
+      writeFileSync(join(stage, file), data);
+      files.push(file);
+    }
+    writeFileSync(join(stage, 'install.sh'), unix, { mode: 0o755 });
+    if (process.platform !== 'win32') execFileSync('/bin/bash', ['-n', join(stage, 'install.sh')]);
+    for (const file of [...files, 'install.ps1', 'install.sh']) {
+      renameSync(join(stage, file), join(root, file));
+      console.log('Updated ' + join(root, file));
+    }
+  } finally {
+    rmSync(stage, { recursive: true, force: true });
+  }
+}
+
+try {
+  build();
+} catch (error) {
+  console.error('Build failed: ' + error.message);
+  process.exitCode = 1;
+}

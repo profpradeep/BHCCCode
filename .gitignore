@@ -6,7 +6,18 @@
 
 # 3. Allow your specific files
 !.gitignore
-!BHCC-Code-*.zip
+!/BHCC-Code-Windows.zip
 !README.md
 !images/*
 !vscode-profile/*
+
+# Build entry points and generated installers
+!/build.mjs
+!/build.ps1
+!/build.test.mjs
+!/install.ps1
+!/install.sh
+!/BHCC-Code-*.tar.gz
+!/.gitattributes
+/.build-*/
+/.before-build-*/
