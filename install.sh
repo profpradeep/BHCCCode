@@ -17,12 +17,11 @@ start_install_log() {
   fi
   for dir in "$desktop" "$HOME"; do
     [[ -d "$dir" ]] || continue
-    file="$dir/Hatch-Install-$(date +%Y%m%d-%H%M%S)-$$.log"
+    file="$dir/$1-Install-$(date +%Y%m%d-%H%M%S)-$$.log"
     if (umask 077; set -C; : > "$file") 2>/dev/null; then
       [[ -t 1 ]] && export HATCH_INSTALL_TERMINAL=1
-      export HATCH_INSTALL_LOG="$file"
+      install_log_file="$file"
       exec > >(tee -a "$file") 2> >(tee -a "$file" >&2)
-      echo "Installation log: $file"
       trap 'finish_install_log "$?"' EXIT
       return
     fi
@@ -31,15 +30,22 @@ start_install_log() {
 }
 
 finish_install_log() {
-  echo "Installer exit code: $1"
-  echo "If you see errors, review this log for private information and email it to your instructor:"
-  echo "$HATCH_INSTALL_LOG"
+  if [[ ( "$1" == 0 || "$1" == 130 ) && "${install_issues:-0}" == 0 ]]; then
+    rm -f -- "$install_log_file" || echo "Could not remove temporary installation log: $install_log_file" >&2
+    return
+  fi
+  if [[ "$1" != 0 ]]; then echo "Installer exit code: $1"; fi
+  echo "Please email the installation log to your instructor."
+  echo "Review the log for private information before attaching it."
+  echo "$install_log_file"
 }
 
-if [[ $# == 0 ]]; then start_install_log; fi
+install_log_file=''
+install_issues=0
+if [[ $# == 0 ]]; then start_install_log 'BHCC-Code'; fi
 case "$(uname -s)" in
-  Darwin) platform=macOS; file='BHCC-Code-macOS.tar.gz'; url='https://raw.githubusercontent.com/profpradeep/BHCCCode/main/BHCC-Code-macOS.tar.gz'; expected='4d36f8f6f7080220c4c81d78c18a1c0af9ee6316ca708485733a6a198a5be80b' ;;
-  Linux) platform=Linux; file='BHCC-Code-Linux.tar.gz'; url='https://raw.githubusercontent.com/profpradeep/BHCCCode/main/BHCC-Code-Linux.tar.gz'; expected='ec7c260741ce4514389827df95727cfa0a8b10c5ee51462f4924c975a5b40e5e' ;;
+  Darwin) platform=macOS; file='BHCC-Code-macOS.tar.gz'; url='https://raw.githubusercontent.com/profpradeep/BHCCCode/main/BHCC-Code-macOS.tar.gz'; expected='0540871c7d86a7109fe6343634c1fb0b0f765b33c3da99fd2da8e9f451df2cf4' ;;
+  Linux) platform=Linux; file='BHCC-Code-Linux.tar.gz'; url='https://raw.githubusercontent.com/profpradeep/BHCCCode/main/BHCC-Code-Linux.tar.gz'; expected='66615fcfd08c31e4a4e5f90a22f15892b900018f075652e6159ea248000606a1' ;;
   *) fail 'This installer requires macOS or Linux.' ;;
 esac
 case "$platform:$(uname -m)" in
@@ -74,8 +80,9 @@ fi
 work=$(mktemp -d "${TMPDIR:-/tmp}/hatch-install.XXXXXXXX")
 cleanup() {
   local status=$?
+  if [[ -s "$work/issues" ]]; then install_issues=1; fi
   rm -rf -- "$work"
-  if ! "$verify" && [[ -n "${HATCH_INSTALL_LOG:-}" ]]; then finish_install_log "$status"; fi
+  if [[ -n "$install_log_file" ]]; then finish_install_log "$status"; fi
 }
 trap cleanup EXIT
 trap 'exit 130' INT
@@ -103,5 +110,6 @@ if "$verify"; then
   printf 'Verified %s for %s. No installation performed.\n' "$product" "$platform"
   exit 0
 fi
-/bin/bash "$payload/scripts/bootstrap.sh"
-printf 'Open a new terminal and run %s doctor.\n' "$command_name"
+# The child reports partial setup on a separate descriptor so normal output
+# stays interactive and a genuine bootstrap failure retains its exit status.
+/bin/bash "$payload/scripts/bootstrap.sh" --report-issues 5>"$work/issues"
