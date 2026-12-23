@@ -5,9 +5,41 @@ set -euo pipefail
 fail() { printf '%s\n' "$*" >&2; exit 1; }
 product='BHCC Code'
 command_name='bhcc-code'
+# Sourced by the extracted installer and embedded in the download installer.
+start_install_log() {
+  local desktop="$HOME/Desktop" dir file
+  if command -v xdg-user-dir >/dev/null; then
+    desktop="$(xdg-user-dir DESKTOP 2>/dev/null || printf '%s' "$desktop")"
+  fi
+  if ! command -v tee >/dev/null; then
+    echo 'Cannot save the installation log. Please save any terminal errors.' >&2
+    return
+  fi
+  for dir in "$desktop" "$HOME"; do
+    [[ -d "$dir" ]] || continue
+    file="$dir/Hatch-Install-$(date +%Y%m%d-%H%M%S)-$$.log"
+    if (umask 077; set -C; : > "$file") 2>/dev/null; then
+      [[ -t 1 ]] && export HATCH_INSTALL_TERMINAL=1
+      export HATCH_INSTALL_LOG="$file"
+      exec > >(tee -a "$file") 2> >(tee -a "$file" >&2)
+      echo "Installation log: $file"
+      trap 'finish_install_log "$?"' EXIT
+      return
+    fi
+  done
+  echo 'Cannot save the installation log. Please save any terminal errors.' >&2
+}
+
+finish_install_log() {
+  echo "Installer exit code: $1"
+  echo "If you see errors, review this log for private information and email it to your instructor:"
+  echo "$HATCH_INSTALL_LOG"
+}
+
+if [[ $# == 0 ]]; then start_install_log; fi
 case "$(uname -s)" in
-  Darwin) platform=macOS; file='BHCC-Code-macOS.tar.gz'; url='https://raw.githubusercontent.com/profpradeep/BHCCCode/main/BHCC-Code-macOS.tar.gz'; expected='d55571976d9f3f4a534939d875abef33b2b291fdf325805f33e1f77a967c7552' ;;
-  Linux) platform=Linux; file='BHCC-Code-Linux.tar.gz'; url='https://raw.githubusercontent.com/profpradeep/BHCCCode/main/BHCC-Code-Linux.tar.gz'; expected='035e24962d6f5edc82d89bf65111f231627d516a0304add2db2d526c1fbdae37' ;;
+  Darwin) platform=macOS; file='BHCC-Code-macOS.tar.gz'; url='https://raw.githubusercontent.com/profpradeep/BHCCCode/main/BHCC-Code-macOS.tar.gz'; expected='4d36f8f6f7080220c4c81d78c18a1c0af9ee6316ca708485733a6a198a5be80b' ;;
+  Linux) platform=Linux; file='BHCC-Code-Linux.tar.gz'; url='https://raw.githubusercontent.com/profpradeep/BHCCCode/main/BHCC-Code-Linux.tar.gz'; expected='ec7c260741ce4514389827df95727cfa0a8b10c5ee51462f4924c975a5b40e5e' ;;
   *) fail 'This installer requires macOS or Linux.' ;;
 esac
 case "$platform:$(uname -m)" in
@@ -40,7 +72,12 @@ if ! "$verify"; then
 fi
 
 work=$(mktemp -d "${TMPDIR:-/tmp}/hatch-install.XXXXXXXX")
-trap 'rm -rf -- "$work"' EXIT
+cleanup() {
+  local status=$?
+  rm -rf -- "$work"
+  if ! "$verify" && [[ -n "${HATCH_INSTALL_LOG:-}" ]]; then finish_install_log "$status"; fi
+}
+trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 trap 'exit 129' HUP
