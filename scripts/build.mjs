@@ -1,15 +1,16 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
-const root = dirname(fileURLToPath(import.meta.url));
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const name = 'BHCC Code';
 const command = 'bhcc-code';
-const downloads = 'https://raw.githubusercontent.com/profpradeep/BHCCCode/main';
-const settings = downloads + '/vscode-profile/settings.json';
+const repository = 'https://raw.githubusercontent.com/profpradeep/BHCCCode/main';
+const downloads = repository + '/artifacts';
+const settings = repository + '/vscode-profile/settings.json';
 const prefix = name.replaceAll(' ', '-');
 
 function verifyInstaller(script, zip) {
@@ -48,7 +49,7 @@ function profileUpdate(hatch) {
 function build() {
   const { values } = parseArgs({ options: { 'hatch-path': { type: 'string' }, help: { type: 'boolean' } } });
   if (values.help) {
-    console.log('node build.mjs [--hatch-path PATH]\nDefaults to HATCH_REPO, then ../hatch beside this checkout.');
+    console.log('node scripts/build.mjs [--hatch-path PATH]\nDefaults to HATCH_REPO, then ../hatch beside this checkout.');
     return;
   }
   const hatch = resolve(values['hatch-path'] || process.env.HATCH_REPO || join(root, '..', 'hatch'));
@@ -91,9 +92,12 @@ function build() {
     if (profile.added.length) {
       writeFileSync(join(stage, 'settings.json'), JSON.stringify(profile.merged, null, 2) + '\n');
     }
+    const artifacts = join(root, 'artifacts');
+    mkdirSync(artifacts, { recursive: true });
     for (const file of [...files, 'install.ps1', 'install.sh']) {
-      renameSync(join(stage, file), join(root, file));
-      console.log('Updated ' + join(root, file));
+      const destination = join(files.includes(file) ? artifacts : root, file);
+      renameSync(join(stage, file), destination);
+      console.log('Updated ' + destination);
     }
     if (profile.added.length) {
       renameSync(join(stage, 'settings.json'), join(root, profile.file));

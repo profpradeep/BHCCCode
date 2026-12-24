@@ -57,8 +57,8 @@ install_log_file=''
 install_issues=0
 if [[ $# == 0 ]]; then start_install_log 'BHCC-Code'; fi
 case "$(uname -s)" in
-  Darwin) platform=macOS; file='BHCC-Code-macOS.tar.gz'; url='https://raw.githubusercontent.com/profpradeep/BHCCCode/main/BHCC-Code-macOS.tar.gz'; expected='589a29134ff721d9bae72b07a7f9c3a64ea3018166f5583a60a9c40f5bc8cb32' ;;
-  Linux) platform=Linux; file='BHCC-Code-Linux.tar.gz'; url='https://raw.githubusercontent.com/profpradeep/BHCCCode/main/BHCC-Code-Linux.tar.gz'; expected='63d222115dfa2f0dbcfe53a58ee902c1b396bf5b496fc6204577146f5ac79877' ;;
+  Darwin) platform=macOS; file='BHCC-Code-macOS.tar.gz'; url='https://raw.githubusercontent.com/profpradeep/BHCCCode/main/artifacts/BHCC-Code-macOS.tar.gz'; expected='589a29134ff721d9bae72b07a7f9c3a64ea3018166f5583a60a9c40f5bc8cb32' ;;
+  Linux) platform=Linux; file='BHCC-Code-Linux.tar.gz'; url='https://raw.githubusercontent.com/profpradeep/BHCCCode/main/artifacts/BHCC-Code-Linux.tar.gz'; expected='63d222115dfa2f0dbcfe53a58ee902c1b396bf5b496fc6204577146f5ac79877' ;;
   *) fail 'This installer requires macOS or Linux.' ;;
 esac
 case "$platform:$(uname -m)" in
