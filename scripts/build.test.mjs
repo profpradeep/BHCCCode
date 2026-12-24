@@ -1,3 +1,4 @@
+import { withHatch, pinnedCommit } from './hatch-source.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -7,7 +8,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const source = resolve(process.env.HATCH_REPO || join(root, '..', 'hatch'));
+
 
 test('builds all platforms from a separate working directory and validates before copying', t => {
   const temp = mkdtempSync(join(tmpdir(), 'BHCC build test '));
@@ -15,13 +16,15 @@ test('builds all platforms from a separate working directory and validates befor
   const app = join(temp, 'distribution');
   const hatch = join(temp, 'hatch');
   mkdirSync(join(app, 'scripts'), { recursive: true });
-  for (const file of ['scripts/build.mjs', 'scripts/build.ps1']) copyFileSync(join(root, file), join(app, file));
+  for (const file of ['scripts/hatch-source.mjs', 'scripts/build.mjs', 'scripts/build.ps1']) copyFileSync(join(root, file), join(app, file));
   // Use the actual release builder, but keep both checkouts and their outputs untouched.
-  for (const file of ['release/build-release.mjs', 'release/install-windows.ps1.template',
-    'release/unix-release.mjs', 'release/install-unix.sh.template',
-    'cli/bin', 'cli/lib', 'cli/branding.json', 'cli/package.json', 'scripts', 'vscode-profile']) {
-    cpSync(join(source, file), join(hatch, file), { recursive: true });
-  }
+  withHatch({}, source => {
+    for (const file of ['release/build-release.mjs', 'release/install-windows.ps1.template',
+      'release/unix-release.mjs', 'release/install-unix.sh.template',
+      'cli/bin', 'cli/lib', 'cli/branding.json', 'cli/package.json', 'scripts', 'vscode-profile']) {
+      cpSync(join(source, file), join(hatch, file), { recursive: true });
+    }
+  });
   const run = (args = [], repo = '') => spawnSync(process.execPath, [join(app, 'scripts/build.mjs'), ...args], {
     cwd: temp, encoding: 'utf8', env: { ...process.env, HATCH_REPO: repo },
   });
@@ -37,7 +40,8 @@ test('builds all platforms from a separate working directory and validates befor
   };
   mkdirSync(dirname(profile));
   writeFileSync(profile, JSON.stringify(overrides));
-  success(run());
+  success(run([], hatch));
+  assert.match(run(['--latest', '--hatch-path', hatch]).stderr, /Choose either/);
   const merged = readFileSync(profile, 'utf8');
   assert.deepEqual(JSON.parse(merged), { ...JSON.parse(originalDefaults), ...overrides });
   assert.equal(readFileSync(defaults, 'utf8'), originalDefaults);
@@ -63,6 +67,15 @@ test('builds all platforms from a separate working directory and validates befor
   for (const file of archives) assert.equal(existsSync(join(app, file)), false);
   const files = [...archives, 'install.sh', 'install.ps1'];
   const snapshot = () => files.map(file => readFileSync(join(app, archives.includes(file) ? 'artifacts' : '', file)));
+  if (!process.env.HATCH_REPO) {
+    const pinned = run();
+    success(pinned);
+    assert.ok(pinned.stdout.includes('Hatch commit ' + pinnedCommit));
+    const latest = run(['--latest'], 'missing');
+    success(latest);
+    assert.match(latest.stdout, /Hatch commit [a-f0-9]{40}/);
+  }
+  success(run([], custom));
   const originals = snapshot();
   files.forEach((file, i) => {
     const built = file.startsWith('install.') ? 'BHCC-Code-' + file : file;

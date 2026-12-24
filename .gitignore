@@ -13,6 +13,7 @@
 
 # Build entry points and generated installers
 !/scripts/build.mjs
+!/scripts/hatch-source.mjs
 !/scripts/build.ps1
 !/scripts/build.test.mjs
 !/install.ps1

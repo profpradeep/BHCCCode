@@ -1,3 +1,4 @@
+import { withHatch } from './hatch-source.mjs';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -47,12 +48,15 @@ function profileUpdate(hatch) {
 }
 
 function build() {
-  const { values } = parseArgs({ options: { 'hatch-path': { type: 'string' }, help: { type: 'boolean' } } });
+  const { values } = parseArgs({ options: { latest: { type: 'boolean' }, 'hatch-path': { type: 'string' }, help: { type: 'boolean' } } });
   if (values.help) {
-    console.log('node scripts/build.mjs [--hatch-path PATH]\nDefaults to HATCH_REPO, then ../hatch beside this checkout.');
+    console.log('node scripts/build.mjs [--latest | --hatch-path PATH]\nUses pinned Hatch by default. --latest fetches main. HATCH_REPO selects a local checkout.');
     return;
   }
-  const hatch = resolve(values['hatch-path'] || process.env.HATCH_REPO || join(root, '..', 'hatch'));
+  withHatch(values, buildRelease);
+}
+
+function buildRelease(hatch) {
   const builder = join(hatch, 'release', 'build-release.mjs');
   if (!existsSync(builder) || !statSync(builder).isFile()) {
     throw new Error('Hatch release builder missing at ' + builder + '. Set --hatch-path or HATCH_REPO to a Hatch checkout.');

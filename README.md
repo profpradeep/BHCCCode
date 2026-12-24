@@ -37,3 +37,24 @@ Open BHCCCode from its desktop shortcut, or run this command in a new
 terminal:
 
     bhcc-code
+
+
+<details>
+<summary><big><big>&nbsp;Building the installers and archives</big></big></summary>
+<p>
+
+From the BHCCCode repository root, use Node.js 18+ and Git to build from the pinned [Hatch commit](https://github.com/pradeepselvakumar/hatch/commit/0d39d9d7c1a7b461600c6283f8c01ff9c0614141). The build fetches a temporary checkout and removes it afterward.
+
+```sh
+node scripts/build.mjs
+```
+
+In PowerShell, you can also run `.\scripts\build.ps1`. Both commands update
+`install.ps1` and `install.sh` in the root and write the Windows ZIP and
+macOS and Linux tarballs to `artifacts/`.
+
+Use `node scripts/build.mjs --latest` or `.\scripts\build.ps1 -Latest` to try the current Hatch main branch without changing the pin in `scripts/hatch-source.mjs`. Both remote modes print the exact commit.
+
+For an offline build, pass `--hatch-path PATH` (PowerShell `-HatchPath PATH`) or set `HATCH_REPO`. An explicit path takes precedence over the environment. `--latest` ignores the environment and cannot be combined with an explicit path. Run `node --test scripts/build.test.mjs` to verify the build. Set `HATCH_REPO` to run only the local checks.
+
+</details>
