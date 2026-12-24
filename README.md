@@ -13,7 +13,7 @@ take ownership of or rewrite those projects merely because you open them.
 ### Windows
 
 1. Open Powershell - Tap the [Windows key](./images/windows_key.jpg), type `Powershell`, then hit Enter
-1. Copy and Paste the following command and hit Enter:
+1. Copy and Paste the following command into the Powershell window and hit Enter:
 ```powershell
 & ([scriptblock]::Create((Invoke-RestMethod -UseBasicParsing -Uri 'https://raw.githubusercontent.com/profpradeep/BHCCCode/main/install.ps1' -ErrorAction Stop)))
 ```
@@ -22,7 +22,7 @@ take ownership of or rewrite those projects merely because you open them.
 1. Open terminal  
     On macOS, Hold the [Command key](./images/macos_cmd_key.jpg) and tap the Spacebar to open the Spotlight search window, then type `terminal` and hit Enter.
 
-1. Copy and Paste the following command and hit Enter:
+1. Copy and Paste the following command into the terminal and hit Enter:
 ```sh
 script="$(curl -qfsSL --proto '=https' --proto-redir '=https' https://raw.githubusercontent.com/profpradeep/BHCCCode/main/install.sh)" && /bin/bash -c "$script"
 ```
